@@ -5,13 +5,13 @@ Test data only, never deploy. Python 3.9+, standard library only.
 
     python3 mock-authorization-service.py          # http://localhost:8095  (PORT=... to change)
     export AUTHORIZATION_SERVICE_BASE_URL=http://localhost:8095   # roles and permissions (auth-manager)
-    export QUINCE_USER_ACCESS_BASE_URL=http://localhost:8095      # user lists (WMS QuinceAccountClient)
+    export QUINCE_USER_ACCESS_BASE_URL=http://localhost:8095      # user lists (WMS UserAccessClient)
 
 What it serves:
   * The four GET endpoints auth-manager 2.6.3 calls (rbac/client/AuthorizationServiceWebClient), with the JSON shapes of
     its model classes (RoleResponse, PermissionDetailsResponse, CustomAttributeConfiguration, Scope). auth-manager
     reads them at startup and every 5 minutes, so edits here reach WMS within 5 minutes (or restart WMS).
-  * GET /wms/api/v1/users: Quince's WMS users API, which WMS's QuinceAccountHttpClient reads for user lists (operational
+  * GET /wms/api/v1/users: Quince's WMS users API, which WMS's UserAccessHttpClient reads for user lists (operational
     groups, supervisor pickers) and the inactivity job.
   * /                 a small page to edit permissions, roles, users, and to see what each user can do.
   * /mock/api/...     the same as a REST API, for scripts and tests (see README.md).
@@ -247,7 +247,7 @@ def cognito_attributes(user):
 
 
 def wms_users(state):
-    """Quince's WMS users API (GET /wms/api/v1/users), newest first, as WMS's QuinceAccountHttpClient reads it: one entry
+    """Quince's WMS users API (GET /wms/api/v1/users), newest first, as WMS's UserAccessHttpClient reads it: one entry
     per person and warehouse, role ADMIN where they hold supervise (WMS maps it to operate + supervise) and OPERATOR
     where they hold only operate, warehouseId null for an all-warehouses ("*") role. Services are not listed.
     Unlike the real API, which shows only a user's first warehouse, this lists every warehouse so multi-warehouse
@@ -399,7 +399,7 @@ class Handler(BaseHTTPRequestHandler):
             return state["dataScopes"]
         raise ApiError(404, "unknown authorization-service path")
 
-    # Quince's WMS users API (read by WMS's QuinceAccountHttpClient) ──────────────────────
+    # Quince's WMS users API (read by WMS's UserAccessHttpClient) ──────────────────────
     def users_api(self, path):
         state = load_state()
         REQUEST_LOG.append({"time": time.strftime("%H:%M:%S"), "path": path, "query": ""})

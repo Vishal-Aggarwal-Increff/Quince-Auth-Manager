@@ -21,7 +21,7 @@ auth-manager calls the mock's four endpoints at WMS startup and every 5 minutes:
 - `GET /authorization-service/custom-attribute-configuration`
 - `GET /authorization-service/data-scope`
 
-WMS's `QuinceAccountHttpClient` calls `GET /wms/api/v1/users` for user lists (operational groups, supervisor pickers)
+WMS's `UserAccessHttpClient` calls `GET /wms/api/v1/users` for user lists (operational groups, supervisor pickers)
 and the inactivity job, at most once a minute.
 
 ## Start locally
@@ -141,7 +141,7 @@ Example: `curl 'localhost:8095/mock/api/check?email=multi@wms.local&action=super
 
 ## The rules it copies
 
-These come from auth-manager 2.6.3 and WMS (`WmsPermissions`, `WmsPermissionResolver`, `QuinceAccountHttpClient`):
+These come from auth-manager 2.6.3 and WMS (`WmsPermissions`, `WmsPermissionResolver`, `UserAccessHttpClient`):
 
 - **Permissions:** `fulfillment.wms.operate`, `fulfillment.wms.supervise`, `fulfillment.wms.system`. There is no
   hierarchy: a supervisor role grants operate and supervise. system is for service users only, on endpoints no screen
