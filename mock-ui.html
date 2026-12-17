@@ -111,6 +111,19 @@
 
   <section class="wide">
     <h2>WMS users API <small>GET /wms/api/v1/users · what WMS's user lists (operational groups, supervisor pickers) and the inactivity job read</small></h2>
+    <table style="margin-bottom:10px"><tbody><tr>
+      <td style="width:240px"><input type="text" id="wuEmail" placeholder="new.user@example.com"></td>
+      <td style="width:150px"><select id="wuRole" style="width:100%;padding:5px">
+        <option value="OPERATOR">OPERATOR (operate)</option>
+        <option value="SUPERVISOR">SUPERVISOR (operate + supervise)</option>
+        <option value="ADMIN">ADMIN (operate + supervise)</option></select></td>
+      <td id="wuWarehouses"></td>
+      <td style="width:110px"><label class="chk"><input type="checkbox" id="wuActive" checked>active</label></td>
+      <td style="width:130px"><button class="primary" onclick="addWmsUser()">Add WMS user</button></td>
+    </tr></tbody></table>
+    <p class="muted" style="margin:0 0 8px;font-size:12.5px">Creates the user (or adds to an existing one) and gives them the matching role in those
+      warehouses. WMS lists a user only after they have signed in to WMS once (that creates their WMS user id); to sign in,
+      create them in Cognito too and Sync to Cognito.</p>
     <div id="wmsUsers" class="muted"></div>
   </section>
 
@@ -175,6 +188,10 @@ function render() {
       <td class="row-actions"><button class="primary" onclick="saveRole(${r.id})">Save</button>
         <button class="danger" onclick="del('roles/${r.id}')">Delete</button></td></tr>`).join("");
 
+  document.getElementById("wuWarehouses").innerHTML =
+    `<label class="chk"><input type="checkbox" name="wuWh" value="*">all warehouses</label>` +
+    S.warehouses.map(w => `<label class="chk"><input type="checkbox" name="wuWh" value="${esc(w.id)}">${esc(w.id)} ${esc(w.label)}</label>`).join("");
+
   document.getElementById("users").innerHTML = S.users.map(u => `
     <tr data-user="${esc(u.email)}"><td><code>${esc(u.email)}</code></td>
       <td>${S.roles.map(r => `<label class="chk" title="${esc(r.name)}"><input type="checkbox" name="role" value="${r.id}"
@@ -212,6 +229,18 @@ async function saveUser(email) {
     active: row.querySelector("[name=active]").checked
   });
   toast("User saved. Sync to Cognito so their token carries the roles."); shownAccess = email; load();
+}
+
+async function addWmsUser() {
+  const email = document.getElementById("wuEmail").value.trim();
+  const warehouseIds = [...document.querySelectorAll("[name=wuWh]:checked")].map(c => c.value);
+  if (!email) return toast("Email required");
+  if (!warehouseIds.length) return toast("Pick a warehouse (or all warehouses)");
+  const r = await api("POST", "wms-users", {email, role: document.getElementById("wuRole").value, warehouseIds,
+                                            active: document.getElementById("wuActive").checked});
+  document.getElementById("wuEmail").value = "";
+  toast(`${r.user.email}: role ${r.role.id} (${r.role.name})`);
+  shownAccess = r.user.email; await load(); pollRequests();
 }
 
 async function saveWarehouse(id, label) { await api("PUT", "warehouses/" + enc(id), {label}); toast("Saved"); load(); }

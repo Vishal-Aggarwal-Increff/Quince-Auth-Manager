@@ -271,6 +271,62 @@ def wms_users(state):
     return entries
 
 
+# WMS role -> the Quince permissions a role for it grants (no hierarchy: a supervisor also operates).
+WMS_ROLE_PERMISSIONS = {
+    "OPERATOR": [PREFIX + "operate"],
+    "SUPERVISOR": [PREFIX + "operate", PREFIX + "supervise"],
+    "ADMIN": [PREFIX + "operate", PREFIX + "supervise"],
+}
+
+
+def add_wms_user(state, body):
+    """One step to give a person WMS access: creates the user if new, finds or creates the Quince role for the WMS role in
+    those warehouses ("*" = every warehouse) and gives it to the user, so they appear in GET /wms/api/v1/users (what WMS's
+    account client reads for operational groups and supervisor pickers) and their token passes the same checks."""
+    email = (body.get("email") or "").strip()
+    if not email:
+        raise ApiError(400, "'email' is required")
+    role = (body.get("role") or "OPERATOR").strip().upper()
+    if role not in WMS_ROLE_PERMISSIONS:
+        raise ApiError(400, f"role must be one of {', '.join(WMS_ROLE_PERMISSIONS)}")
+    warehouses = body.get("warehouseIds") or []
+    if isinstance(warehouses, str):
+        warehouses = warehouses.split(",")
+    warehouses = sorted({str(w).strip() for w in warehouses if str(w).strip()})
+    if not warehouses:
+        raise ApiError(400, "'warehouseIds' is required (warehouse ids, or [\"*\"] for every warehouse)")
+    if ALL_WAREHOUSES in warehouses:
+        warehouses = [ALL_WAREHOUSES]
+    # unknown warehouse ids are added to the warehouse list, so "*" and the page know them
+    for wh in warehouses:
+        if wh != ALL_WAREHOUSES and wh not in warehouse_ids(state):
+            state["warehouses"].append({"id": wh, "label": ""})
+    for name in WMS_ROLE_PERMISSIONS[role]:
+        if name not in {p["name"] for p in state["permissions"]}:
+            state["permissions"].append({"id": next_id(state["permissions"], 901), "name": name})
+    perms = WMS_ROLE_PERMISSIONS[role]
+    quince_role = next((r for r in state["roles"]
+                        if sorted(r["permissionNames"]) == sorted(perms) and sorted(r["warehouseIds"]) == warehouses), None)
+    if quince_role is None:
+        where = "all warehouses" if warehouses == [ALL_WAREHOUSES] else ", ".join(
+            (warehouse_label(state, w) or w) for w in warehouses)
+        quince_role = {"id": next_id(state["roles"], 101), "name": f"{role.title()} - {where}",
+                       "permissionNames": list(perms), "warehouseIds": warehouses}
+        state["roles"].append(quince_role)
+    user = next((u for u in state["users"] if u["email"].lower() == email.lower()), None)
+    if user is None:
+        user = {"email": email, "roleIds": [], "note": body.get("note", "")}
+        state["users"].append(user)
+    if user.get("service"):
+        raise ApiError(400, f"{email} is a service user; WMS user lists are for people")
+    if quince_role["id"] not in user["roleIds"]:
+        user["roleIds"].append(quince_role["id"])
+    if "active" in body:
+        user["active"] = bool(body["active"])
+    normalize(state)
+    return {"user": user, "role": quince_role}
+
+
 def warnings(state):
     out = []
     names = {p["name"] for p in state["permissions"]}
@@ -436,6 +492,10 @@ class Handler(BaseHTTPRequestHandler):
                 return warnings(state)
             if res == "wms-users" and method == "GET":
                 return wms_users(state)
+            if res == "wms-users" and method == "POST":
+                result = add_wms_user(state, body)
+                save_state(state)
+                return result
 
             if res in ("permissions", "roles", "warehouses"):
                 items = state[res]

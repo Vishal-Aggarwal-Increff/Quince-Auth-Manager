@@ -77,7 +77,11 @@ Things to know on Render:
    - the token claims they will have;
    - what WMS shows (`WmsPermissionResolver` → `/api/session/me`: permissions per warehouse, the switcher badge);
    - the result for WMS endpoints per warehouse and permission (✓ 200 / ✗ 403, hover for the reason).
-4. **User lists:** the **WMS users API** panel shows what WMS's user lists receive.
+4. **User lists:** the **WMS users API** panel shows what WMS's user lists receive. Use **Add WMS user** there to
+   add a person in one step: email, role (OPERATOR, SUPERVISOR or ADMIN) and warehouses (or all). The mock creates the
+   user if needed, finds or creates the matching role (permissions + `WAREHOUSE`) and gives it to them, so they appear
+   in `GET /wms/api/v1/users` and their token passes the same checks. WMS lists a user only once they have signed in to
+   WMS (that creates their WMS user id).
 5. **Changing a role:** WMS picks it up within 5 minutes, or restart the backend.
 6. **Warnings:** the yellow box flags setups that break WMS:
    - supervise without operate (no hierarchy: operator screens and the warehouse list give 403);
@@ -112,6 +116,8 @@ POST   /mock/api/reset                               back to mock-roles.json
 GET    /mock/api/warnings
 GET    /mock/api/requests                            recent calls from WMS
 GET    /mock/api/wms-users                           what GET /wms/api/v1/users returns
+POST   /mock/api/wms-users          {"email", "role": "OPERATOR|SUPERVISOR|ADMIN", "warehouseIds": ["<id>", ...] or ["*"], "active"?}
+                                    add a person to WMS in one step (creates the user and the matching role if needed)
 
 POST   /mock/api/permissions        {"id"?, "name"}
 DELETE /mock/api/permissions/<id>
@@ -137,7 +143,12 @@ GET    /wms/api/v1/users                             Quince's WMS users API (as 
 GET    /wms/api/v1/users/<id>                        one user by Quince user id
 ```
 
-Example: `curl 'localhost:8095/mock/api/check?email=multi@wms.local&action=supervise&warehouse=1200066371'`
+Examples:
+```bash
+curl 'localhost:8095/mock/api/check?email=multi@wms.local&action=supervise&warehouse=1200066371'
+curl -X POST localhost:8095/mock/api/wms-users -H 'Content-Type: application/json' \
+  -d '{"email":"picker1@wms.local","role":"OPERATOR","warehouseIds":["1200066249"]}'
+```
 
 ## The rules it copies
 
