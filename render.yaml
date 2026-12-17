@@ -1,0 +1,15 @@
+# Render blueprint: one free web service running the mock (Python standard library only, nothing to install).
+# Render sets PORT; HOST=0.0.0.0 makes the server reachable from outside the container.
+services:
+  - type: web
+    name: quince-auth-manager
+    runtime: python
+    plan: free
+    buildCommand: echo "no dependencies"
+    startCommand: python3 mock-authorization-service.py
+    healthCheckPath: /mock/api/warnings
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: PYTHON_VERSION
+        value: 3.12.7

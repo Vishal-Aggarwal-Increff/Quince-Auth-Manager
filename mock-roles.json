@@ -1,0 +1,31 @@
+{
+  "_comment": "Seed data for the local Quince mock. Copied to mock-state.json on first start; 'Reset to seed' in the page (or POST /mock/api/reset) reloads it. Warehouse ids must be real WMS warehouse ids of your local database. A role's warehouseIds become one WAREHOUSE custom attribute each ('*' = every warehouse). No hierarchy: a supervisor role grants operate and supervise. system is for service users only (through servicePermissionIds), never on a person's role.",
+  "warehouses": [
+    { "id": "1200066249", "label": "Warehouse A" },
+    { "id": "1200066371", "label": "Warehouse B" }
+  ],
+  "permissions": [
+    { "id": 901, "name": "fulfillment.wms.operate" },
+    { "id": 902, "name": "fulfillment.wms.supervise" },
+    { "id": 909, "name": "fulfillment.wms.system" }
+  ],
+  "customAttributeConfigurations": [
+    { "id": 1, "name": "WAREHOUSE", "identificationPath": "role.WAREHOUSE", "userType": null, "attributeType": "USER_LEVEL" }
+  ],
+  "roles": [
+    { "id": 101, "name": "Operator - Warehouse A", "permissionNames": ["fulfillment.wms.operate"], "warehouseIds": ["1200066249"] },
+    { "id": 102, "name": "Supervisor - Warehouse A", "permissionNames": ["fulfillment.wms.operate", "fulfillment.wms.supervise"], "warehouseIds": ["1200066249"] },
+    { "id": 104, "name": "Supervisor - Warehouse B", "permissionNames": ["fulfillment.wms.operate", "fulfillment.wms.supervise"], "warehouseIds": ["1200066371"] },
+    { "id": 105, "name": "Operator - Warehouse B", "permissionNames": ["fulfillment.wms.operate"], "warehouseIds": ["1200066371"] },
+    { "id": 109, "name": "Superadmin - all warehouses", "permissionNames": ["fulfillment.wms.operate", "fulfillment.wms.supervise"], "warehouseIds": ["*"] }
+  ],
+  "users": [
+    { "id": 1001, "email": "operator@wms.local", "note": "operator in A", "roleIds": [101] },
+    { "id": 1002, "email": "supervisor@wms.local", "note": "supervisor in A", "roleIds": [102] },
+    { "id": 1003, "email": "multi@wms.local", "note": "operator in A, supervisor in B", "roleIds": [101, 104] },
+    { "id": 1004, "email": "superadmin@wms.local", "note": "supervisor in every warehouse", "roleIds": [109] },
+    { "id": 1005, "email": "left@wms.local", "note": "inactive in Quince: hidden from WMS user lists", "roleIds": [105], "active": false },
+    { "id": 1006, "email": "oms-service", "note": "service with global access (like OMS)", "roleIds": [], "service": true, "serviceGlobalAccess": true, "servicePermissionIds": [] },
+    { "id": 1007, "email": "notification-service", "note": "service with only system (event forwards)", "roleIds": [], "service": true, "serviceGlobalAccess": false, "servicePermissionIds": [909] }
+  ]
+}

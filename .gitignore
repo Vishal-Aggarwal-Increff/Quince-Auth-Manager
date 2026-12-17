@@ -1,0 +1,7 @@
+quince-local.env
+__pycache__*/
+*.zip
+.appconfig-version.out
+global-pool-config.json
+mock-state.json
+mock-state.json.tmp

@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Quince Mock</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --fg:#1d2433; --muted:#6b7280; --line:#e5e7eb; --bg:#f7f8fa; --ok:#0f7b3f; --okbg:#e7f6ee; --no:#b42318; --nobg:#fdecea; --acc:#2f5bd3; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color:var(--fg); background:var(--bg); }
+  header { padding:16px 24px; background:#fff; border-bottom:1px solid var(--line); display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
+  header h1 { font-size:17px; margin:0; }
+  header .hint { color:var(--muted); font-size:12.5px; }
+  header .spacer { flex:1; }
+  main { padding:20px 24px 48px; display:grid; gap:20px; grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+  section { background:#fff; border:1px solid var(--line); border-radius:8px; padding:14px 16px; min-width:0; }
+  section.wide { grid-column: 1 / -1; }
+  h2 { font-size:14px; margin:0 0 10px; display:flex; gap:8px; align-items:baseline; }
+  h2 small { color:var(--muted); font-weight:400; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-size:12px; color:var(--muted); font-weight:600; }
+  input[type=text], input[type=number] { width:100%; padding:5px 7px; border:1px solid #cfd4dc; border-radius:5px; font:inherit; }
+  input.id { width:90px; }
+  label.chk { display:inline-flex; gap:4px; align-items:center; margin:0 10px 2px 0; white-space:nowrap; font-size:13px; }
+  button { font:inherit; padding:5px 10px; border:1px solid #cfd4dc; background:#fff; border-radius:5px; cursor:pointer; }
+  button.primary { background:var(--acc); border-color:var(--acc); color:#fff; }
+  button.danger { color:var(--no); }
+  button:hover { filter:brightness(0.96); }
+  .row-actions { white-space:nowrap; display:flex; gap:6px; }
+  .warn { background:#fff8e6; border:1px solid #f3d38a; border-radius:6px; padding:8px 12px; margin:0; }
+  .warn li { margin:2px 0; }
+  .pill { display:inline-block; padding:1px 8px; border-radius:10px; font-size:12px; background:#eef2ff; color:#3346a8; margin:1px 4px 1px 0; }
+  .yes { background:var(--okbg); color:var(--ok); font-weight:600; text-align:center; }
+  .no { background:var(--nobg); color:var(--no); font-weight:600; text-align:center; }
+  .na { color:var(--muted); text-align:center; }
+  pre { background:#f3f4f6; padding:8px 10px; border-radius:6px; overflow:auto; font-size:12px; margin:6px 0; white-space:pre-wrap; word-break:break-all; }
+  .muted { color:var(--muted); }
+  .toast { position:fixed; right:20px; bottom:20px; background:#1d2433; color:#fff; padding:9px 14px; border-radius:6px; opacity:0; transition:opacity .2s; }
+  .toast.show { opacity:1; }
+  @media (max-width: 1100px) { main { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Quince role manager <span class="muted" style="font-weight:400">(local mock)</span></h1>
+  <span class="hint">WMS backend: <code>AUTHORIZATION_SERVICE_BASE_URL=<span class="base"></span></code> and <code>QUINCE_USER_ACCESS_BASE_URL=<span class="base"></span></code> · WMS re-reads roles every 5 min (or restart it)</span>
+  <span class="spacer"></span>
+  <button onclick="resetSeed()">Reset to seed</button>
+</header>
+<main>
+  <section class="wide" id="warnBox" hidden><ul class="warn" id="warnings"></ul></section>
+
+  <section class="wide">
+    <h2>Users <small>email = Cognito username · role ids reach the token through custom:role_ids</small></h2>
+    <table>
+      <thead><tr><th style="width:220px">Email</th><th>Roles</th><th style="width:230px">Service caller</th><th style="width:170px">Note</th><th style="width:210px"></th></tr></thead>
+      <tbody id="users"></tbody>
+      <tfoot><tr>
+        <td><input type="text" id="newUserEmail" placeholder="new.user@example.com"></td>
+        <td colspan="3" class="muted">Pick roles after adding.</td>
+        <td><button class="primary" onclick="addUser()">Add user</button></td>
+      </tr></tfoot>
+    </table>
+  </section>
+
+  <section class="wide" id="accessBox" hidden>
+    <h2>What <span id="accessEmail"></span> can do</h2>
+    <div id="access"></div>
+  </section>
+
+  <section class="wide">
+    <h2>Roles <small>permissions + one WAREHOUSE per warehouse (* = all) · no hierarchy: supervisor needs operate too · system only for services</small></h2>
+    <table>
+      <thead><tr><th style="width:80px">Id</th><th style="width:230px">Name</th><th>Permissions</th><th style="width:220px">WAREHOUSE values (comma = separate entries)</th><th style="width:150px"></th></tr></thead>
+      <tbody id="roles"></tbody>
+      <tfoot><tr>
+        <td><input type="number" class="id" id="newRoleId" placeholder="auto"></td>
+        <td><input type="text" id="newRoleName" placeholder="Picker - Warehouse C"></td>
+        <td colspan="2" class="muted">Pick permissions and warehouses after adding.</td>
+        <td><button class="primary" onclick="addRole()">Add role</button></td>
+      </tr></tfoot>
+    </table>
+  </section>
+
+  <section>
+    <h2>Permissions <small>fulfillment.&lt;resource&gt;.&lt;action&gt;</small></h2>
+    <table>
+      <thead><tr><th style="width:80px">Id</th><th>Name</th><th style="width:80px"></th></tr></thead>
+      <tbody id="permissions"></tbody>
+      <tfoot><tr>
+        <td><input type="number" class="id" id="newPermId" placeholder="auto"></td>
+        <td><input type="text" id="newPermName" placeholder="fulfillment.wms.operate"></td>
+        <td><button class="primary" onclick="addPermission()">Add</button></td>
+      </tr></tfoot>
+    </table>
+  </section>
+
+  <section>
+    <h2>Warehouses <small>WMS warehouse ids; what * expands to</small></h2>
+    <table>
+      <thead><tr><th style="width:160px">Id</th><th>Label</th><th style="width:80px"></th></tr></thead>
+      <tbody id="warehouses"></tbody>
+      <tfoot><tr>
+        <td><input type="text" id="newWhId" placeholder="1200066249"></td>
+        <td><input type="text" id="newWhLabel" placeholder="Warehouse C"></td>
+        <td><button class="primary" onclick="addWarehouse()">Add</button></td>
+      </tr></tfoot>
+    </table>
+  </section>
+
+  <section class="wide">
+    <h2>WMS users API <small>GET /wms/api/v1/users · what WMS's user lists (operational groups, supervisor pickers) and the inactivity job read</small></h2>
+    <div id="wmsUsers" class="muted"></div>
+  </section>
+
+  <section class="wide">
+    <h2>Recent calls from WMS <small>auth-manager and QuinceAccountClient · refreshes every 5 s</small></h2>
+    <div id="requests" class="muted">None yet.</div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+const ACTIONS = ["operate", "supervise", "system"];
+const WH_ACTIONS = ["operate", "supervise"];  // system endpoints have no warehouse check
+let S = null;
+let shownAccess = null;
+
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const enc = s => encodeURIComponent(s);
+
+function toast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg; t.classList.add("show");
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 2200);
+}
+
+async function api(method, path, body) {
+  const res = await fetch("/mock/api/" + path, {
+    method, headers: body ? {"Content-Type": "application/json"} : {}, body: body ? JSON.stringify(body) : undefined
+  });
+  const data = await res.json();
+  if (!res.ok) { toast(data.error || res.statusText); throw new Error(data.error); }
+  return data;
+}
+
+async function load() {
+  S = await api("GET", "state");
+  render();
+  if (shownAccess && S.users.some(u => u.email === shownAccess)) showAccess(shownAccess); else hideAccess();
+}
+
+function render() {
+  document.querySelectorAll(".base").forEach(e => e.textContent = location.origin);
+  const w = S.warnings || [];
+  document.getElementById("warnBox").hidden = !w.length;
+  document.getElementById("warnings").innerHTML = w.map(x => `<li>${esc(x)}</li>`).join("");
+
+  document.getElementById("warehouses").innerHTML = S.warehouses.map(x => `
+    <tr><td><code>${esc(x.id)}</code></td>
+      <td><input type="text" value="${esc(x.label)}" onchange="saveWarehouse('${esc(x.id)}', this.value)"></td>
+      <td><button class="danger" onclick="del('warehouses/${enc(x.id)}')">Delete</button></td></tr>`).join("");
+
+  document.getElementById("permissions").innerHTML = S.permissions.map(p => `
+    <tr><td>${p.id}</td><td><code>${esc(p.name)}</code></td>
+      <td><button class="danger" onclick="del('permissions/${p.id}')">Delete</button></td></tr>`).join("");
+
+  document.getElementById("roles").innerHTML = S.roles.map(r => `
+    <tr data-role="${r.id}"><td>${r.id}</td>
+      <td><input type="text" name="name" value="${esc(r.name)}"></td>
+      <td>${S.permissions.map(p => `<label class="chk"><input type="checkbox" name="perm" value="${esc(p.name)}"
+            ${r.permissionNames.includes(p.name) ? "checked" : ""}>${esc(p.name.replace(/^fulfillment\.wms\./, ""))}</label>`).join("")}</td>
+      <td><input type="text" name="warehouses" value="${esc(r.warehouseIds.join(", "))}" placeholder="1200066249, 1200066371 or *"></td>
+      <td class="row-actions"><button class="primary" onclick="saveRole(${r.id})">Save</button>
+        <button class="danger" onclick="del('roles/${r.id}')">Delete</button></td></tr>`).join("");
+
+  document.getElementById("users").innerHTML = S.users.map(u => `
+    <tr data-user="${esc(u.email)}"><td><code>${esc(u.email)}</code></td>
+      <td>${S.roles.map(r => `<label class="chk" title="${esc(r.name)}"><input type="checkbox" name="role" value="${r.id}"
+            ${u.roleIds.includes(r.id) ? "checked" : ""}>${r.id} ${esc(r.name)}</label>`).join("<br>")}</td>
+      <td><label class="chk"><input type="checkbox" name="service" ${u.service ? "checked" : ""}>service user</label><br>
+        <label class="chk"><input type="checkbox" name="global" ${u.serviceGlobalAccess ? "checked" : ""}>global access</label><br>
+        <input type="text" name="permIds" value="${esc(u.servicePermissionIds.join(", "))}" placeholder="permission ids, e.g. 909 (system)"></td>
+      <td><input type="text" name="note" value="${esc(u.note)}"><br>
+        <label class="chk" title="Quince's isActive: inactive users are left out of WMS user lists"><input type="checkbox" name="active" ${u.active ? "checked" : ""}>active in Quince</label></td>
+      <td class="row-actions"><button class="primary" onclick="saveUser('${esc(u.email)}')">Save</button>
+        <button onclick="showAccess('${esc(u.email)}')">Access</button>
+        <button class="danger" onclick="del('users/${enc(u.email)}')">Delete</button></td></tr>`).join("");
+}
+
+function list(v) { return v.split(",").map(s => s.trim()).filter(Boolean); }
+
+async function saveRole(id) {
+  const row = document.querySelector(`tr[data-role="${id}"]`);
+  await api("PUT", "roles/" + id, {
+    name: row.querySelector("[name=name]").value,
+    permissionNames: [...row.querySelectorAll("[name=perm]:checked")].map(c => c.value),
+    warehouseIds: list(row.querySelector("[name=warehouses]").value)
+  });
+  toast("Role saved"); load();
+}
+
+async function saveUser(email) {
+  const row = [...document.querySelectorAll("tr[data-user]")].find(r => r.dataset.user === email);
+  await api("PUT", "users/" + enc(email), {
+    roleIds: [...row.querySelectorAll("[name=role]:checked")].map(c => Number(c.value)),
+    service: row.querySelector("[name=service]").checked,
+    serviceGlobalAccess: row.querySelector("[name=global]").checked,
+    servicePermissionIds: list(row.querySelector("[name=permIds]").value).map(Number),
+    note: row.querySelector("[name=note]").value,
+    active: row.querySelector("[name=active]").checked
+  });
+  toast("User saved. Sync to Cognito so their token carries the roles."); shownAccess = email; load();
+}
+
+async function saveWarehouse(id, label) { await api("PUT", "warehouses/" + enc(id), {label}); toast("Saved"); load(); }
+
+async function addUser() {
+  const email = document.getElementById("newUserEmail").value.trim();
+  if (!email) return toast("Email required");
+  await api("POST", "users", {email, roleIds: []});
+  document.getElementById("newUserEmail").value = ""; load();
+}
+async function addRole() {
+  const name = document.getElementById("newRoleName").value.trim();
+  if (!name) return toast("Name required");
+  await api("POST", "roles", {id: document.getElementById("newRoleId").value || null, name, permissionNames: [], warehouseIds: []});
+  document.getElementById("newRoleName").value = ""; document.getElementById("newRoleId").value = ""; load();
+}
+async function addPermission() {
+  const name = document.getElementById("newPermName").value.trim();
+  await api("POST", "permissions", {id: document.getElementById("newPermId").value || null, name});
+  document.getElementById("newPermName").value = ""; document.getElementById("newPermId").value = ""; load();
+}
+async function addWarehouse() {
+  const id = document.getElementById("newWhId").value.trim();
+  if (!id) return toast("Warehouse id required");
+  await api("POST", "warehouses", {id, label: document.getElementById("newWhLabel").value.trim()});
+  document.getElementById("newWhId").value = ""; document.getElementById("newWhLabel").value = ""; load();
+}
+async function del(path) {
+  if (!confirm("Delete " + decodeURIComponent(path) + "?")) return;
+  await api("DELETE", path); load();
+}
+async function resetSeed() {
+  if (!confirm("Replace all roles, users and permissions with the seed file (mock-roles.json)?")) return;
+  await api("POST", "reset"); toast("Reset to seed"); load();
+}
+
+function hideAccess() { document.getElementById("accessBox").hidden = true; shownAccess = null; }
+
+async function showAccess(email) {
+  shownAccess = email;
+  const a = await api("GET", `users/${enc(email)}/access`);
+  const cmd = await api("GET", `users/${enc(email)}/sync-cognito`);
+  const label = id => (S.warehouses.find(w => w.id === id) || {}).label || "";
+  const badge = perms => perms.map(p => p[0].toUpperCase() + p.slice(1)).join(" · ");
+  const whRows = Object.entries(a.wms.warehousePermissions);
+  const cell = r => r.allowed === null ? `<td class="na" title="${esc(r.reason)}">n/a</td>`
+      : `<td class="${r.allowed ? "yes" : "no"}" title="${esc(r.reason)}">${r.allowed ? "✓ 200" : "✗ 403"}</td>`;
+  const matrix = Object.entries(a.authorize.withWarehouseCheck);
+  document.getElementById("accessEmail").textContent = email;
+  document.getElementById("access").innerHTML = `
+    <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px">
+      <div>
+        <h2 style="font-size:13px">1. Token claims (from Cognito, via pretoken_lambda.py)</h2>
+        <pre>${esc(JSON.stringify(a.tokenClaims, null, 2))}</pre>
+        <div class="row-actions"><button class="primary" onclick="syncCognito('${esc(email)}')">Sync to Cognito</button>
+          <span class="muted">or run:</span></div>
+        <pre id="syncOut">${esc(cmd.command)}</pre>
+        <h2 style="font-size:13px;margin-top:14px">2. WMS permissions (WmsPermissionResolver → /api/session/me, warehouse switcher, screens)</h2>
+        ${a.wms.globalPermissions.length ? `<div>In every warehouse (service): ${a.wms.globalPermissions.map(r => `<span class="pill">${esc(r)}</span>`).join("")}</div>` : ""}
+        <table style="margin-top:6px"><thead><tr><th>Warehouse</th><th>warehousePermissions</th><th>Badge in UI</th></tr></thead><tbody>
+          ${whRows.length ? whRows.map(([wh, perms]) => `<tr><td><code>${esc(wh)}</code> <span class="muted">${esc(label(wh))}</span></td>
+            <td>${perms.map(r => `<span class="pill">${esc(r)}</span>`).join("")}</td><td>${esc(badge(perms))}</td></tr>`).join("")
+            : `<tr><td colspan="3" class="muted">${a.wms.globalPermissions.length ? "A service: no per-warehouse entries." : "No warehouse: the switcher shows nothing."}</td></tr>`}
+        </tbody></table>
+      </div>
+      <div>
+        <h2 style="font-size:13px">3. WMS endpoints: @Authorize, then WMS's warehouse check (hover for the reason)</h2>
+        <table><thead><tr><th>warehouseId header</th>${WH_ACTIONS.map(x => `<th>${x}</th>`).join("")}</tr></thead><tbody>
+          ${matrix.map(([wh, r]) => `<tr><td><code>${esc(wh)}</code> <span class="muted">${esc(label(wh))}</span></td>${WH_ACTIONS.map(x => cell(r[x])).join("")}</tr>`).join("")}
+        </tbody></table>
+        <table style="margin-top:10px"><thead><tr><th>Endpoints without warehouse check</th>${ACTIONS.map(x => `<th>${x}</th>`).join("")}</tr></thead><tbody>
+          <tr><td class="muted">@IgnoreWarehouseAuth (e.g. /api/session/me, the warehouse list); system = endpoints other services call</td>
+            ${ACTIONS.map(x => cell(a.authorize.withoutWarehouseCheck[x])).join("")}</tr>
+        </tbody></table>
+        <p class="muted" style="font-size:12.5px">Shadow mode off: ✗ is a 403 (RBAC_SHADOW_MODE=true only logs it). Services are shown with
+          Quince's serviceUserPermissionCheckEnabled on; with it off, auth-manager lets any service past @Authorize.</p>
+      </div>
+    </div>`;
+  document.getElementById("accessBox").hidden = false;
+}
+
+async function syncCognito(email) {
+  const out = document.getElementById("syncOut");
+  out.textContent = "Running aws cognito-idp admin-update-user-attributes …";
+  const r = await api("POST", `users/${enc(email)}/sync-cognito`);
+  out.textContent = r.command + "\n\n" + r.output;
+  toast(r.ok ? "Synced to Cognito" : "Not synced (see output)");
+}
+
+async function pollRequests() {
+  try {
+    const u = await fetch("/wms/api/v1/users").then(r => r.json());
+    document.getElementById("wmsUsers").innerHTML = (u.data || []).length ? `<table><thead><tr><th>Id</th><th>Email</th><th>role</th><th>warehouseId</th><th>isActive</th></tr></thead><tbody>
+      ${u.data.map(x => `<tr><td>${x.id}</td><td><code>${esc(x.email)}</code></td><td>${esc(x.role)}</td>
+        <td>${x.warehouseId === null ? '<span class="muted">null = every warehouse</span>' : esc(x.warehouseId) + ' <span class="muted">' + esc(x.warehouseName || "") + '</span>'}</td>
+        <td class="${x.isActive ? "" : "no"}">${x.isActive}</td></tr>`).join("")}</tbody></table>` : "No people with WMS access.";
+    const r = await api("GET", "requests");
+    document.getElementById("requests").innerHTML = r.length ? `<table><thead><tr><th style="width:90px">Time</th><th>Path</th><th>Query</th></tr></thead><tbody>
+      ${r.slice(0, 15).map(x => `<tr><td>${esc(x.time)}</td><td><code>${esc(x.path)}</code></td><td class="muted">${esc(x.query)}</td></tr>`).join("")}</tbody></table>`
+      : "None yet. Start WMS with AUTHORIZATION_SERVICE_BASE_URL pointing here.";
+  } catch (e) { /* mock restarting */ }
+}
+
+load();
+pollRequests();
+setInterval(pollRequests, 5000);
+</script>
+</body>
+</html>
