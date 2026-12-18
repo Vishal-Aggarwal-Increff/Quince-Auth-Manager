@@ -27,6 +27,7 @@
     { "id": 1005, "email": "left@wms.local", "note": "inactive in Quince: hidden from WMS user lists", "roleIds": [105], "active": false },
     { "id": 1006, "email": "oms-service", "note": "service with global access (like OMS)", "roleIds": [], "service": true, "serviceGlobalAccess": true, "servicePermissionIds": [] },
     { "id": 1007, "email": "notification-service", "note": "service with only system (event forwards)", "roleIds": [], "service": true, "serviceGlobalAccess": false, "servicePermissionIds": [909] },
+    { "id": 1008, "email": "wms2-service@wms2-local.test", "note": "WMS service user (global access, like OMS)", "roleIds": [], "service": true, "serviceGlobalAccess": true, "servicePermissionIds": [] },
     { "id": 1101, "email": "anupam.ghosh@increff.com", "note": "team: supervisor in every warehouse", "roleIds": [109] },
     { "id": 1102, "email": "shreyansh.mishra@increff.com", "note": "team: supervisor in every warehouse", "roleIds": [109] },
     { "id": 1103, "email": "avishek.chatterjee@increff.com", "note": "team: supervisor in every warehouse", "roleIds": [109] },
