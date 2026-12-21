@@ -37,6 +37,7 @@
     { "id": 1107, "email": "satwik.chowdary@increff.com", "note": "team: supervisor in every warehouse", "roleIds": [109] },
     { "id": 1108, "email": "rakesh.jerripothula@increff.com", "note": "team: supervisor in every warehouse", "roleIds": [109] },
     { "id": 1109, "email": "ekaspreet.atwal@increff.com", "note": "team: supervisor in every warehouse", "roleIds": [109] },
-    { "id": 1110, "email": "vishal.aggarwal@increff.com", "note": "team: supervisor in every warehouse", "roleIds": [109] }
+    { "id": 1110, "email": "vishal.aggarwal@increff.com", "note": "team: supervisor in every warehouse", "roleIds": [109] },
+    { "id": 1111, "email": "akshit.gupta@increff.com", "note": "team: supervisor in every warehouse", "roleIds": [109] }
   ]
 }
